@@ -12,7 +12,8 @@
     offsetY: 0,
     worldWidth: WORLD.width,
     artOffsetX: 0,
-    pixelRatio: 1
+    pixelRatio: 1,
+    interpolation: 1
   };
   const COLORS = {
     background: '#071226',
@@ -22,7 +23,7 @@
     blue: '#3a9dff',
     white: '#f3f8ff',
     muted: '#a5b8d3',
-    bitcoin: '#f5bd3f'
+    gold: '#f5bd3f'
   };
   const BULB_CURVES = [
     [[190, 520], [154, 492], [146, 466], [119, 438]],
@@ -58,10 +59,10 @@
     '.......#.#.......'
   ];
   const BRICK_TYPES = [
-    { kind: 'teal', color: '#39d2bd' },
-    { kind: 'amber', color: '#ffcf58' },
-    { kind: 'violet', color: '#bb8cff' },
-    { kind: 'blue', color: '#66a7ff' }
+    { kind: 'teal', color: COLORS.white },
+    { kind: 'amber', color: COLORS.white },
+    { kind: 'violet', color: COLORS.white },
+    { kind: 'blue', color: COLORS.white }
   ];
   const BRICK_SOUNDS = {
     teal: { frequency: 392, wave: 'sine' },
@@ -75,9 +76,10 @@
   const BUTTON = { y: 704, width: 174, height: 42 };
   const KEY_SPEED = 450;
   const PADDLE_SMOOTHING = 26;
-  const SERVE_SPEED = 360;
+  const SERVE_SPEED = 330;
   const BOOSTER_DURATION = 5;
   const WIN_TEXT_DURATION = 10;
+  const FIXED_STEP = 1 / 120;
 
   const game = {
     mode: 'ready',
@@ -89,6 +91,7 @@
     drops: [],
     sats: 0,
     paddleX: view.worldWidth / 2,
+    paddlePreviousX: view.worldWidth / 2,
     paddleTargetX: view.worldWidth / 2,
     winElapsed: 0,
     notice: '',
@@ -99,6 +102,7 @@
   let audioContext = null;
   let wallSegments = [];
   let previousFrame = 0;
+  let accumulator = 0;
 
   function makeBricks() {
     const bricks = [];
@@ -141,7 +145,7 @@
           width: brickSize,
           height: brickSize,
           kind: isBitcoin ? 'bitcoin' : type.kind,
-          color: isBitcoin ? COLORS.bitcoin : type.color,
+          color: isBitcoin ? COLORS.gold : type.color,
           id: `brick-${row}-${column}`
         });
       }
@@ -180,6 +184,7 @@
     const artShift = view.artOffsetX - previousArtOffsetX;
     if (artShift) {
       game.paddleX = clamp(game.paddleX + artShift, PADDLE.width / 2, view.worldWidth - PADDLE.width / 2);
+      game.paddlePreviousX = game.paddleX;
       game.paddleTargetX = clamp(
         game.paddleTargetX + artShift,
         PADDLE.width / 2,
@@ -225,6 +230,15 @@
         console.warn('Game audio could not be enabled.', error);
       });
     }
+  }
+
+  function capturePreviousPositions() {
+    game.paddlePreviousX = game.paddleX;
+    game.balls.forEach((ball) => {
+      ball.previousX = ball.x;
+      ball.previousY = ball.y;
+    });
+    game.drops.forEach((drop) => { drop.previousY = drop.y; });
   }
 
   function playBrickSound(kind) {
@@ -312,6 +326,7 @@
     game.sats = 0;
     game.boosterRemaining = 0;
     game.paddleX = view.worldWidth / 2;
+    game.paddlePreviousX = game.paddleX;
     game.paddleTargetX = view.worldWidth / 2;
     game.winElapsed = 0;
     game.notice = '';
@@ -373,6 +388,7 @@
   window.addEventListener('resize', resize);
   document.addEventListener('visibilitychange', () => {
     previousFrame = 0;
+    accumulator = 0;
   });
 
   function bulbSegments() {
@@ -804,8 +820,8 @@
       const fill = brick.color;
       context.save();
       context.shadowColor = isBitcoin ? 'rgba(255, 197, 72, 0.65)' : `${fill}55`;
-      context.shadowBlur = isBitcoin ? 9 : 5;
-      roundedRect(brick.x, brick.y, brick.width, brick.height, isBitcoin ? 2 : 5);
+      context.shadowBlur = isBitcoin ? 4 : 3;
+      roundedRect(brick.x, brick.y, brick.width, brick.height, isBitcoin ? 1 : 5);
       if (isBitcoin) {
         const gold = context.createLinearGradient(brick.x, brick.y, brick.x, brick.y + brick.height);
         gold.addColorStop(0, '#ffe18a');
@@ -816,6 +832,11 @@
         context.fillStyle = fill;
       }
       context.fill();
+      if (isBitcoin) {
+        context.strokeStyle = '#a76413';
+        context.lineWidth = 0.75;
+        context.stroke();
+      }
       context.restore();
 
       context.save();
@@ -831,19 +852,20 @@
     context.textBaseline = 'middle';
     context.fillStyle = COLORS.white;
     context.font = '800 22px system-ui, sans-serif';
-    context.fillText('BTC BALLOON', view.worldWidth / 2, 30);
+    context.fillText('₿ALLOON', view.worldWidth / 2, 30);
     context.fillStyle = COLORS.muted;
     context.font = '12px system-ui, sans-serif';
     context.fillText('A tiny brick-breaker. A big HODL.', view.worldWidth / 2, 53);
 
     context.textAlign = 'left';
     context.fillStyle = 'rgba(7, 18, 38, 0.78)';
-    roundedRect(view.worldWidth / 2 - 82, 66, 164, 29, 14);
+    const satsPanelX = view.worldWidth - 178;
+    roundedRect(satsPanelX, 66, 164, 29, 14);
     context.fill();
     context.fillStyle = COLORS.paleOrange;
     context.font = 'bold 16px system-ui, sans-serif';
     context.textAlign = 'center';
-    context.fillText(`${game.sats.toLocaleString()} sats`, view.worldWidth / 2, 81);
+    context.fillText(`${game.sats.toLocaleString()} sats`, satsPanelX + 82, 81);
 
     context.fillStyle = '#c9dcf5';
     context.font = '11px system-ui, sans-serif';
@@ -853,7 +875,9 @@
   }
 
   function drawPaddle() {
-    const x = game.paddleX - PADDLE.width / 2;
+    const paddleX = game.paddlePreviousX
+      + (game.paddleX - game.paddlePreviousX) * view.interpolation;
+    const x = paddleX - PADDLE.width / 2;
     const y = PADDLE.y;
     context.save();
     context.shadowColor = 'rgba(58, 157, 255, 0.68)';
@@ -869,18 +893,26 @@
   }
 
   function drawBall(ball) {
+    const x = ball.previousX === undefined
+      ? ball.x
+      : ball.previousX + (ball.x - ball.previousX) * view.interpolation;
+    const y = ball.previousY === undefined
+      ? ball.y
+      : ball.previousY + (ball.y - ball.previousY) * view.interpolation;
     context.save();
     context.shadowColor = 'rgba(255, 255, 255, 0.88)';
     context.shadowBlur = 13;
     context.beginPath();
-    context.arc(ball.x, ball.y, BALL_RADIUS, 0, Math.PI * 2);
+    context.arc(x, y, BALL_RADIUS, 0, Math.PI * 2);
     context.fillStyle = '#ffffff';
     context.fill();
     context.restore();
   }
 
   function drawReadyBall() {
-    drawBall({ x: game.paddleX, y: PADDLE.y - BALL_RADIUS - 1 });
+    const paddleX = game.paddlePreviousX
+      + (game.paddleX - game.paddlePreviousX) * view.interpolation;
+    drawBall({ x: paddleX, y: PADDLE.y - BALL_RADIUS - 1 });
   }
 
   function drawDrops() {
@@ -889,7 +921,10 @@
       context.shadowColor = 'rgba(255, 166, 40, 0.85)';
       context.shadowBlur = 12;
       context.beginPath();
-      context.arc(drop.x, drop.y, drop.radius, 0, Math.PI * 2);
+      const y = drop.previousY === undefined
+        ? drop.y
+        : drop.previousY + (drop.y - drop.previousY) * view.interpolation;
+      context.arc(drop.x, y, drop.radius, 0, Math.PI * 2);
       context.fillStyle = '#ffbd52';
       context.fill();
       context.shadowBlur = 0;
@@ -897,7 +932,7 @@
       context.font = 'bold 13px system-ui, sans-serif';
       context.textAlign = 'center';
       context.textBaseline = 'middle';
-      context.fillText('₿', drop.x, drop.y + 0.5);
+      context.fillText('₿', drop.x, y + 0.5);
       context.restore();
     });
   }
@@ -987,8 +1022,9 @@
     } else if (game.mode === 'won') drawButton('START A FRESH RUN', true);
   }
 
-  function render() {
+  function render(interpolation = 1) {
     if (!context || !view.width || !view.height) return;
+    view.interpolation = interpolation;
     drawBackground();
     drawHud();
     drawBulb();
@@ -1001,8 +1037,13 @@
     if (!previousFrame) previousFrame = timestamp;
     const deltaTime = Math.min((timestamp - previousFrame) / 1000, 0.05);
     previousFrame = timestamp;
-    update(Math.max(0, deltaTime));
-    render();
+    accumulator += Math.max(0, deltaTime);
+    while (accumulator >= FIXED_STEP) {
+      capturePreviousPositions();
+      update(FIXED_STEP);
+      accumulator -= FIXED_STEP;
+    }
+    render(accumulator / FIXED_STEP);
     window.requestAnimationFrame(frame);
   }
 
