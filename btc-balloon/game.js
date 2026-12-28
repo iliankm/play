@@ -23,7 +23,7 @@
     blue: '#3a9dff',
     white: '#f3f8ff',
     muted: '#a5b8d3',
-    gold: '#f5bd3f'
+    gold: '#f7931a'
   };
   const BULB_CURVES = [
     [[190, 520], [154, 492], [146, 466], [119, 438]],
@@ -43,17 +43,19 @@
     '.......#.#.......',
     '.......#.#.......',
     '.......#.#.......',
+    '.....#######.....',
     '...###########...',
     '...##..#.#..##...',
     '...##..#.#..##...',
     '...##..#.#..##...',
     '...###########...',
     '...##..#.#..##...',
-    '...###########...',
-    '...##..#.#..##...',
-    '...##..#.#..##...',
     '...##..#.#..##...',
     '...###########...',
+    '...##..#.#..##...',
+    '...##..#.#..##...',
+    '...###########...',
+    '.....#######.....',
     '.......#.#.......',
     '.......#.#.......',
     '.......#.#.......'
@@ -824,16 +826,16 @@
       roundedRect(brick.x, brick.y, brick.width, brick.height, isBitcoin ? 1 : 5);
       if (isBitcoin) {
         const gold = context.createLinearGradient(brick.x, brick.y, brick.x, brick.y + brick.height);
-        gold.addColorStop(0, '#ffe18a');
-        gold.addColorStop(0.48, '#f5bd3f');
-        gold.addColorStop(1, '#cf851b');
+        gold.addColorStop(0, '#ffc36b');
+        gold.addColorStop(0.48, '#f7931a');
+        gold.addColorStop(1, '#d46b08');
         context.fillStyle = gold;
       } else {
         context.fillStyle = fill;
       }
       context.fill();
       if (isBitcoin) {
-        context.strokeStyle = '#a76413';
+        context.strokeStyle = '#974400';
         context.lineWidth = 0.75;
         context.stroke();
       }
